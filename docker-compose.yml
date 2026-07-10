@@ -1,0 +1,163 @@
+version: '3.8'
+
+services:
+
+  # MIDDLEWARE: BROKER CENTRALIZADO (RabbitMQ)
+  rabbitmq-broker:
+    image: rabbitmq:3-management
+    container_name: broker_trafego
+    ports:
+      - "5672:5672"   
+      - "15672:15672" 
+    networks:
+      - rede_trafego
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+
+  # MÓDULO 2: PRODUTORES (SENSORES DE FLUXO DE TRÁFEGO)
+  # Geram eventos e carimbam com Relógio Lógico de Lamport para Ordenação Causal.
+
+  sensor-A:
+    build:
+      context: ./sensor
+      dockerfile: Dockerfile
+    image: sensor_a_img     
+    container_name: sensor_A
+    environment:
+      - SENSOR_ID=A
+      - BROKER_HOST=rabbitmq-broker
+    depends_on:
+      rabbitmq-broker:
+        condition: service_healthy
+    networks:
+      - rede_trafego
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+  sensor-B:
+    build:
+      context: ./sensor
+      dockerfile: Dockerfile
+    image: sensor_b_img      
+    container_name: sensor_B
+    environment:
+      - SENSOR_ID=B
+      - BROKER_HOST=rabbitmq-broker
+    depends_on:
+      rabbitmq-broker:
+        condition: service_healthy
+    networks:
+      - rede_trafego
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+
+  # MÓDULOS 3 E 4: CONSUMIDORES COORDENADOS (SEMÁFOROS URBANOS CRÍTICOS)
+
+  # Executam o algoritmo do Bully com Quórum Absoluto para evitar Split-Brain.
+  # Cada semáforo mapeia um volume independente para persistir o seu estado (Checkpoints).
+
+  semaforo-1:
+    build:
+      context: ./semaforo
+      dockerfile: Dockerfile
+    container_name: semaforo_1
+    environment:
+      - NODE_ID=1
+      - TOTAL_NODES=4
+      - BROKER_HOST=rabbitmq-broker
+      - QUORUM_MINIMO=${QUORUM_MINIMO:-3}
+    depends_on:
+      rabbitmq-broker:
+        condition: service_healthy
+    networks:
+      - rede_trafego
+    volumes:
+      - dados_semaforo_1:/app/data 
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+  semaforo-2:
+    build:
+      context: ./semaforo
+      dockerfile: Dockerfile
+    container_name: semaforo_2
+    environment:
+      - NODE_ID=2
+      - TOTAL_NODES=4
+      - BROKER_HOST=rabbitmq-broker
+      - QUORUM_MINIMO=${QUORUM_MINIMO:-3}
+    depends_on:
+      rabbitmq-broker:
+        condition: service_healthy
+    networks:
+      - rede_trafego
+    volumes:
+      - dados_semaforo_2:/app/data 
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+  semaforo-3:
+    build:
+      context: ./semaforo
+      dockerfile: Dockerfile
+    container_name: semaforo_3
+    environment:
+      - NODE_ID=3
+      - TOTAL_NODES=4
+      - BROKER_HOST=rabbitmq-broker
+      - QUORUM_MINIMO=${QUORUM_MINIMO:-3}
+    depends_on:
+      rabbitmq-broker:
+        condition: service_healthy
+    networks:
+      - rede_trafego
+    volumes:
+      - dados_semaforo_3:/app/data 
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+  semaforo-4:
+    build:
+      context: ./semaforo
+      dockerfile: Dockerfile
+    container_name: semaforo_4
+    environment:
+      - NODE_ID=4
+      - TOTAL_NODES=4
+      - BROKER_HOST=rabbitmq-broker
+      - QUORUM_MINIMO=${QUORUM_MINIMO:-3}
+    depends_on:
+      rabbitmq-broker:
+        condition: service_healthy
+    networks:
+      - rede_trafego
+    volumes:
+      - dados_semaforo_4:/app/data 
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+# DEFINIÇÃO DE VOLUMES E REDE LOGICAMENTE ISOLADA
+
+volumes:
+  dados_semaforo_1:
+  dados_semaforo_2:
+  dados_semaforo_3:
+  dados_semaforo_4:
+
+networks:
+  rede_trafego:
+    driver: bridge

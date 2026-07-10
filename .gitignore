@@ -1,0 +1,11 @@
+documentacao.txt
+.env
+*.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+*.log
+.DS_Store
+venv/
+.venv/
